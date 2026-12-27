@@ -6,3 +6,13 @@ pages_build_output_dir = "public"
 binding = "DB"
 database_name = "corvex-sport-db"
 database_id = "89096744-5b34-4030-8b24-e29df006a20a"
+
+[env.production]
+[[env.production.services]]
+binding = "MOON_ORDERS"
+service = "moon-orders-private-2812"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "corvex-sport-db"
+database_id = "89096744-5b34-4030-8b24-e29df006a20a"

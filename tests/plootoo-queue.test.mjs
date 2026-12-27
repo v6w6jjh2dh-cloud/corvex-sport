@@ -21,7 +21,17 @@ test('Moon queue isolated, approval once, skip fulfilled and foreign orders',asy
  INSERT INTO order_details VALUES(1,1,'[{"piece":1,"label":"اللون","value":"زيتي"},{"piece":2,"label":"الوزن","value":"85"}]');`);
  for(const [i,state] of ['pending','shipped','delivered','cancelled','processing','pending'].entries())
  src.db.prepare("INSERT INTO orders VALUES(?,?,'Test','+962790000000','A','Street','Shirt',2,15,'JOD',?,datetime('now'))").run(i+1,i===5?2:1,state);
- env.MOON_DB=src.env.DB;
+ async function moonOrders(env,orderId=0){
+ const sql=`SELECT o.id,o.customer_name,o.phone,o.city,o.address,o.product_name,o.qty,o.total,o.created_at,d.selections
+ FROM merchants m JOIN orders o ON o.merchant_id=m.id LEFT JOIN order_details d ON d.order_id=o.id AND d.merchant_id=m.id
+ WHERE m.id=1 AND m.slug='my-ship' AND m.name='Moon' AND m.currency='JOD' AND o.currency='JOD'
+ AND o.status IN ('pending','processing') AND (?1=0 OR o.id=?1) ORDER BY o.id DESC`;
+ return (await env.MOON_DB.prepare(sql).bind(orderId).all()).results;
+}
+
+ env.MOON_ORDERS={listMoonOrders: id=>moonOrders({MOON_DB:src.env.DB},id)};
+ assert.deepEqual(await env.MOON_ORDERS.listMoonOrders(6),[]);
+ assert.equal(env.MOON_DB,undefined);
  const call=async(body,key='t')=>onRequest({env,request:new Request('https://example.org/api/plootoo-queue',{headers:{authorization:'Bearer '+key},method:body?'POST':'GET',body:body&&JSON.stringify(body)})});
  assert.equal((await call(null,'bad')).status,403);
  let q=await (await call()).json();assert.equal(q.orders.length,2);

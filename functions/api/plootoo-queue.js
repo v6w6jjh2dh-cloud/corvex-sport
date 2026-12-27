@@ -1,13 +1,6 @@
 const json=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const clean=x=>String(x??'').trim();
 const norm=x=>{let s=clean(x).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g,'');if(s.startsWith('00962'))s=s.slice(2);if(s.startsWith('962')&&s.length>=12)s='0'+s.slice(3);if(s.length===9&&s.startsWith('7'))s='0'+s;return s};
-﻿async function moonOrders(env,orderId=0){
- const sql=`SELECT o.id,o.customer_name,o.phone,o.city,o.address,o.product_name,o.qty,o.total,o.created_at,d.selections
- FROM merchants m JOIN orders o ON o.merchant_id=m.id LEFT JOIN order_details d ON d.order_id=o.id AND d.merchant_id=m.id
- WHERE m.slug='my-ship' AND m.name='Moon' AND m.currency='JOD' AND o.currency='JOD'
- AND o.status IN ('pending','processing') AND (?1=0 OR o.id=?1) ORDER BY o.id DESC`;
- return (await env.MOON_DB.prepare(sql).bind(orderId).all()).results;
-}
 async function convert(r){
  let fields=[];try{fields=JSON.parse(r.selections||'[]')}catch{}
  const groups=new Map(),notes=[];
@@ -30,14 +23,16 @@ export async function onRequest({request,env}){
  const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'');
  const user=token&&await env.DB.prepare("SELECT u.id,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>datetime('now') AND u.is_active=1").bind(token).first();
  if(!user||user.role!=='admin')return json({error:'admin_required'},403);
-﻿ if(!['GET','POST'].includes(request.method))return json({error:'method'},405);
+ if(!['GET','POST'].includes(request.method))return json({error:'method'},405);
  await env.DB.batch([
  env.DB.prepare("CREATE TABLE IF NOT EXISTS moon_review(source_id TEXT PRIMARY KEY,state TEXT NOT NULL)"),
  env.DB.prepare("CREATE TABLE IF NOT EXISTS moon_lock(source_id TEXT PRIMARY KEY)")]);
  const b=request.method==='POST'?await request.json().catch(()=>null):{};
  const id=clean(b?.source_id);
  if(request.method==='POST'&&!/^PL-[1-9]\d*$/.test(id))return json({error:'invalid_id'},400);
- const raw=await moonOrders(env,id?Number(id.slice(3)):0);
+ let raw;
+ try { raw=await env.MOON_ORDERS.listMoonOrders(id?Number(id.slice(3)):0); }
+ catch { return json({error:'تعذر الاتصال بخدمة بلوتو الخاصة'},503); }
  const review=new Map((await env.DB.prepare("SELECT source_id,state FROM moon_review").all()).results.map(x=>[x.source_id,x.state]));
  const orders=await Promise.all(raw.filter(r=>!['approved','dismissed'].includes(review.get('PL-'+r.id))).map(convert));
  for(const o of orders)o.contact_status=review.get(o.source_id)==='no_answer'?'لم يرد':'';
