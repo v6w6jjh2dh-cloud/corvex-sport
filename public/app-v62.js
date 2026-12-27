@@ -1034,7 +1034,7 @@ function renderShell(){
             </div>
           </div>`:''}
 
-          ${state.user?.role==='admin'?'<button id="litesaleInboxNav" type="button">🛍️ طلبات LiteSale</button>':''}
+          ${state.user?.role==='admin'?'<button id="litesaleInboxNav" type="button">🛍️ طلبات LiteSale</button><button id="plootooInboxNav" type="button">🛍️ طلبات بلوتو</button>':''}
 
           ${can('couriers')?`
           <div class="nav-group">
@@ -1075,6 +1075,7 @@ function renderShell(){
     document.querySelector('#sidebarOverlay')?.classList.remove('show');
   });
 
+  const moonNav=$('#plootooInboxNav');if(moonNav)moonNav.onclick=()=>{window.location.href='/plootoo-queue.html'};
   const liteNav=$('#litesaleInboxNav');if(liteNav)liteNav.onclick=()=>{window.location.href='/litesale-queue.html'};
 
   const mobileMenuBtn=$('#mobileMenuBtn');
