@@ -267,8 +267,16 @@ function phoneFrom(line){
   return phonesFrom(line)[0] || '';
 }
 
+// Keep numeric punctuation only in the price parser. General text/place normalization is unchanged.
+function normalizeOrderPriceDigits(value){
+  return normalizeDigits(String(value||''))
+    .replace(/(?<!\d)\d{1,3}(?:[,٬]\d{3})+(?![\d,٬])/g, group=>group.replace(/[,٬]/g,''))
+    .replace(/(\d)[,٫](?=\d)/g,'$1.');
+}
+
 function priceFrom(line){
-  const n=normalizeArabic(String(line||''));
+  const numberText=normalizeOrderPriceDigits(line).replace(/(\d)\.(?=\d)/g,'$1٫');
+  const n=normalizeArabic(numberText).replace(/(\d)٫(?=\d)/g,'$1.');
   if(!/\d/.test(n))return '';
 
   const number='(-?\\d+(?:\\.\\d+)?)';
@@ -293,7 +301,9 @@ function isReturnOrderText(value){
 }
 
 function instructionFromPriceLine(line){
-  let raw=normalizeDigits(String(line||''));
+  let raw=normalizeOrderPriceDigits(line);
+  // Plootoo's labelled total contains no preparation instructions.
+  if(/^\s*[اإ]ل[اإ]جمالي\s+شامل\s+التوصيل\s*[:：]\s*-?\d+(?:\.\d+)?\s*(?:د\.?\s*[اأ]\.?|دينار|دنانير|jd|jod)?\s*$/iu.test(raw))return '';
   raw=raw.replace(/-?\d+(?:\.\d+)?\s*(?:دنانير|دينار|د\.?ا|jd|jod)/ig,' ');
   raw=raw.replace(/(?:السعر\s*)?-?\d+(?:\.\d+)?\s*(?:دنانير|دينار|د\.?ا|jd|jod)?\s*(?:شامل(?:\s+السعر)?(?:\s+و?\s*التوصيل)?|مع\s+التوصيل|و\s*توصيل)/ig,' ');
   raw=raw.replace(/(?:السعر|سعر|المجموع|شامل\s+السعر|شامل\s+التوصيل|مع\s+التوصيل)(?:\s+شامل\s+السعر)?(?:\s+و?\s*التوصيل)?\s*-?\d+(?:\.\d+)?\s*(?:دنانير|دينار|د\.?ا|jd|jod)?/ig,' ');
@@ -1242,7 +1252,8 @@ function autoCourierForText(couriers,text){
 
   for(const courier of (couriers||[])){
     if(!courier.is_active || courier.name==='مندوب') continue;
-    for(const area of courierAreasList(courier)){
+    // Same comma-separated areas field used by the courier editor.
+    for(const area of String(courier.areas||'').split(/[،,]/).map(s=>s.trim()).filter(Boolean)){
       const a=normalizeArabic(area);
       if(a && n.includes(a) && a.length>bestLen){
         best=courier;
