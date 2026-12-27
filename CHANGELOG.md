@@ -133,3 +133,5 @@
 | `68e251a` | تحذير العميل المزعج | |
 | `5a2bfb3`…`9da795f` | محرك أرباح الشحنات v4.x | |
 | أقدم | انظر `git log` | |
+
+- 2026-12-28: Separate admin Plootoo review queue below LiteSale. Five-minute refresh, explicit approval and duplicate protection.
